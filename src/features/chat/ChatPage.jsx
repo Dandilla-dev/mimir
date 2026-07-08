@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import {
   selectActiveChannel,
   selectActiveMessages,
+  selectIsActiveTyping,
   sendMessage,
 } from "./chatSlice";
 import ChannelList from "./ChannelList";
@@ -13,6 +14,7 @@ export default function ChatPage() {
   const dispatch = useAppDispatch();
   const channel = useAppSelector(selectActiveChannel);
   const messages = useAppSelector(selectActiveMessages);
+  const isTyping = useAppSelector(selectIsActiveTyping);
   const [draft, setDraft] = useState("");
   const logRef = useRef(null);
 
@@ -20,7 +22,7 @@ export default function ChatPage() {
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, isTyping]);
 
   function handleSend(e) {
     e.preventDefault();
@@ -53,6 +55,12 @@ export default function ChatPage() {
           {messages.map((m) => (
             <MessageBubble key={m.id} message={m} />
           ))}
+
+          {isTyping && (
+            <div className="font-mono text-[10px] text-mist-dim tracking-wide">
+              Мимир печатает…
+            </div>
+          )}
         </div>
 
         <form

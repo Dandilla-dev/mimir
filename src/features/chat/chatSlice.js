@@ -1,7 +1,16 @@
 import { createSlice, nanoid } from "@reduxjs/toolkit";
 
+// Адрес backend'а. Можно переопределить в .env фронтенда переменной
+// VITE_MIMIR_API_URL=http://localhost:8000
+const API_BASE = import.meta.env.VITE_MIMIR_API_URL || "http://localhost:8000";
+
+// Единственный канал, за которым реально стоит backend/Claude.
+// Остальные каналы (Анна, Игорь, общий чат) — статичный демо-контент.
+const MIMIR_CHANNEL_ID = "mimir";
+
 const initialState = {
   activeChannelId: "anna",
+  typingByChannel: {},
   channels: [
     {
       id: "mimir",
@@ -112,33 +121,105 @@ const chatSlice = createSlice({
     setActiveChannel(state, action) {
       state.activeChannelId = action.payload;
     },
-    sendMessage: {
+
+    // Заменяет старый reducer sendMessage: теперь просто кладёт готовое
+    // сообщение (любого dir: in/out/notice) в лог канала.
+    messageAdded: {
       reducer(state, action) {
-        const { channelId, text } = action.payload;
+        const { channelId, message } = action.payload;
         if (!state.messagesByChannel[channelId]) {
           state.messagesByChannel[channelId] = [];
         }
-        state.messagesByChannel[channelId].push({
-          id: nanoid(),
-          dir: "out",
-          author: "Вы",
-          time: new Date().toLocaleTimeString("ru-RU", {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          text,
-        });
+        state.messagesByChannel[channelId].push(message);
+
         const channel = state.channels.find((c) => c.id === channelId);
-        if (channel) channel.preview = text;
+        if (channel && message.text) channel.preview = message.text;
       },
-      prepare(channelId, text) {
-        return { payload: { channelId, text } };
+      prepare(channelId, message) {
+        return { payload: { channelId, message } };
       },
+    },
+
+    setTyping(state, action) {
+      const { channelId, typing } = action.payload;
+      state.typingByChannel[channelId] = typing;
     },
   },
 });
 
-export const { setActiveChannel, sendMessage } = chatSlice.actions;
+export const { setActiveChannel, messageAdded, setTyping } = chatSlice.actions;
+
+function outMessage(text) {
+  return {
+    id: nanoid(),
+    dir: "out",
+    author: "Вы",
+    time: new Date().toLocaleTimeString("ru-RU", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    text,
+  };
+}
+
+function inMessage(author, text) {
+  return {
+    id: nanoid(),
+    dir: "in",
+    author,
+    time: new Date().toLocaleTimeString("ru-RU", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    text,
+  };
+}
+
+function noticeMessage(text) {
+  return { id: nanoid(), dir: "notice", text };
+}
+
+/**
+ * Публичный API не поменялся: dispatch(sendMessage(channelId, text)).
+ * ChatPage.jsx можно не трогать.
+ *
+ * - Для канала "mimir" — реально уходит POST /chat на backend, ответ
+ *   добавляется в лог; пока ждём ответ, выставлен typingByChannel[channelId].
+ * - Для остальных каналов — как раньше, чисто локальный демо-чат.
+ */
+export function sendMessage(channelId, text) {
+  return async function (dispatch) {
+    dispatch(messageAdded(channelId, outMessage(text)));
+
+    if (channelId !== MIMIR_CHANNEL_ID) {
+      return;
+    }
+
+    dispatch(setTyping({ channelId, typing: true }));
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: channelId, message: text }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      dispatch(messageAdded(channelId, inMessage("Мимир", data.reply)));
+    } catch (err) {
+      dispatch(
+        messageAdded(
+          channelId,
+          noticeMessage(
+            "Мимир: не удалось связаться с сервером. Проверь, запущен ли backend на " +
+              API_BASE
+          )
+        )
+      );
+    } finally {
+      dispatch(setTyping({ channelId, typing: false }));
+    }
+  };
+}
 
 export const selectChannels = (state) => state.chat.channels;
 export const selectActiveChannelId = (state) => state.chat.activeChannelId;
@@ -146,5 +227,7 @@ export const selectActiveChannel = (state) =>
   state.chat.channels.find((c) => c.id === state.chat.activeChannelId);
 export const selectActiveMessages = (state) =>
   state.chat.messagesByChannel[state.chat.activeChannelId] || [];
+export const selectIsActiveTyping = (state) =>
+  !!state.chat.typingByChannel[state.chat.activeChannelId];
 
 export default chatSlice.reducer;
