@@ -117,3 +117,20 @@ export function PinIcon(props) {
     </svg>
   );
 }
+
+export function PencilIcon(props) {
+  return (
+    <svg {...base} strokeWidth="1.7" {...props}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+export function CheckIcon(props) {
+  return (
+    <svg {...base} strokeWidth="2" {...props}>
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
