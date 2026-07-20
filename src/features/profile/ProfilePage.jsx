@@ -1,12 +1,22 @@
 import { useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { selectProfile, selectInitials, updateProfile } from "./profileSlice";
+import { logout } from "../auth/authSlice";
 import { PencilIcon, CheckIcon } from "../../components/icons";
 
 function EditableRow({ fieldKey, label, hint, value, type = "text" }) {
   const dispatch = useAppDispatch();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+
+  const displayValue =
+    type === "date" && value
+      ? new Date(value + "T00:00:00").toLocaleDateString("ru-RU", {
+          day: "2-digit",
+          month: "long",
+          year: "numeric",
+        })
+      : value;
 
   function startEdit() {
     setDraft(value);
@@ -45,7 +55,7 @@ function EditableRow({ fieldKey, label, hint, value, type = "text" }) {
             className="mt-1 w-full bg-ink border border-bronze rounded-md px-2 py-1 text-[13.5px] text-stone outline-none"
           />
         ) : (
-          <div className="font-mono text-xs text-bronze mt-1">{value}</div>
+          <div className="font-mono text-xs text-bronze mt-1">{displayValue}</div>
         )}
       </div>
 
@@ -80,6 +90,7 @@ function EditableRow({ fieldKey, label, hint, value, type = "text" }) {
 }
 
 export default function ProfilePage() {
+  const dispatch = useAppDispatch();
   const profile = useAppSelector(selectProfile);
   const initials = useAppSelector(selectInitials);
 
@@ -105,7 +116,7 @@ export default function ProfilePage() {
               {profile.name}
             </div>
             <div className="text-[13px] text-mist truncate">
-              {profile.role} · {profile.department}
+              {profile.role} · {profile.company}
             </div>
           </div>
         </div>
@@ -126,9 +137,15 @@ export default function ProfilePage() {
             value={profile.role}
           />
           <EditableRow
-            fieldKey="department"
-            label="Отдел / практика"
-            value={profile.department}
+            fieldKey="company"
+            label="Компания"
+            value={profile.company}
+          />
+          <EditableRow
+            fieldKey="birthday"
+            label="Дата рождения"
+            type="date"
+            value={profile.birthday}
           />
         </div>
 
@@ -143,6 +160,13 @@ export default function ProfilePage() {
             value={profile.email}
           />
         </div>
+
+        <button
+          onClick={() => dispatch(logout())}
+          className="w-full border border-hairline text-mist-dim rounded-[10px] py-2.5 text-[13px] hover:border-danger hover:text-danger-soft transition-colors"
+        >
+          Выйти из аккаунта
+        </button>
       </div>
     </div>
   );

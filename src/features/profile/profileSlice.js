@@ -3,7 +3,8 @@ import { createSlice } from "@reduxjs/toolkit";
 const initialState = {
   name: "Иван Петров",
   role: "Юрист",
-  department: "Практика M&A",
+  company: "Ковалева, Соин и партнёры",
+  birthday: "1990-03-14",
   email: "i.petrov@firm.example",
   color: "#8FA3B8",
 };
